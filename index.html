@@ -14,7 +14,7 @@
   <h1>Watch together,<br>wherever you are.</h1>
   <p>Up to 4 friends. Share any screen, tab or video file. Voice, chat and reactions included.</p>
   <label>Your name</label><input type="text" id="nick" maxlength="16" placeholder="e.g. Aria" autocomplete="off">
-  <label>Room code</label><input type="text" id="code" maxlength="12" placeholder="Paste a code to join" autocomplete="off">
+  <label>Room code</label><input type="text" id="code" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="4-digit code" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'')">
   <div class="row" style="margin-top:20px"><button class="btn p grad" id="join">Join room</button><button class="btn g" id="create">＋ New room</button></div>
   <div id="err"></div>
 </section>

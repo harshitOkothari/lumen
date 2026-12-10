@@ -30,14 +30,14 @@ $('send').onclick=sendChat;$('ci').onkeydown=e=>{if(e.key==='Enter')sendChat()};
 function fly(e){const f=document.createElement('div');f.className='fl';f.textContent=e;f.style.left=(8+Math.random()*80)+'%';$('fly').appendChild(f);setTimeout(()=>f.remove(),2700)}
 
 /* ---------- lobby ---------- */
-const mk=()=>{const c='abcdefghjkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<6;i++)s+=c[Math.random()*c.length|0];return s};
+const mk=()=>String(1000+Math.floor(Math.random()*9000));
 $('create').onclick=()=>enter(mk());
 $('join').onclick=()=>enter($('code').value.trim().toLowerCase());
-function claim(id){return new Promise(res=>{const p=new Peer(id);p.on('open',()=>res({p}));p.on('error',e=>{try{p.destroy()}catch(x){}res({err:e.type})})})}
+function claim(id){return new Promise(res=>{let ok=false;const p=new Peer(id);p.on('open',()=>{ok=true;res({p})});p.on('error',e=>{if(ok)return;try{p.destroy()}catch(x){}res({err:e.type})})})}
 async function enter(code){
   $('err').textContent='';nick=$('nick').value.trim();
   if(!nick)return $('err').textContent='Please enter your name.';
-  if(!/^[a-z0-9]{3,12}$/.test(code))return $('err').textContent='Enter a valid room code (letters and digits), or create a new room.';
+  if(!/^\d{4}$/.test(code))return $('err').textContent='Room code must be 4 digits, e.g. 4821. Or tap New room.';
   if(typeof Peer==='undefined')return $('err').textContent='Could not load the connection library. Check your internet.';
   $('err').textContent='Connecting…';let got=null,slot=0;
   for(let i=1;i<=SLOTS&&!got;i++){const r=await claim('lumen-'+code+'-'+i);
