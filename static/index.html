@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lumen · Watch Party</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header><div class="logo grad">🎬</div><b>Lumen</b><div class="sp"></div><div class="pill" id="rc" style="display:none"></div></header>
+
+<section id="lobby" class="card">
+  <h1>Watch together,<br>wherever you are.</h1>
+  <p>Up to 4 friends. Share any screen, tab or video file. Voice, chat and reactions included.</p>
+  <label>Your name</label><input type="text" id="nick" maxlength="16" placeholder="e.g. Aria" autocomplete="off">
+  <label>Room code</label><input type="text" id="code" maxlength="12" placeholder="Paste a code to join" autocomplete="off">
+  <div class="row" style="margin-top:20px"><button class="btn p grad" id="join">Join room</button><button class="btn g" id="create">＋ New room</button></div>
+  <div id="err"></div>
+</section>
+
+<section id="room">
+  <div id="main">
+    <div id="stage">
+      <video id="v" playsinline></video>
+      <div id="yt"></div>
+      <div id="note"></div>
+      <div id="empty"><div><div class="big">🍿</div><h3>Nobody is sharing yet</h3>
+        <p>Paste a link to watch inside Lumen, or share a tab, window<br>or video file. Everyone stays in sync.</p>
+        <div class="row" style="margin-bottom:10px"><input type="text" id="url" placeholder="Paste a YouTube or video link" autocomplete="off"><button class="btn p grad" id="go" style="flex:0 0 auto">▶ Watch</button></div>
+        <div class="row"><button class="btn g" id="share2">🖥 Share tab / screen</button><button class="btn g" id="file2">🎞 Play a file</button></div></div></div>
+      <button class="btn p grad" id="tap">▶ Tap to watch</button>
+      <div id="fly"></div>
+      <input type="file" id="file" accept="video/*,.mkv" hidden>
+    </div>
+    <div id="bar"><div id="ppl"></div><button class="btn g" id="link">🔗 Link</button><button class="btn g" id="share">🖥 Share</button><button class="btn r" id="stop" style="display:none">⏹ Stop</button><button class="btn g" id="leave">Leave</button><button id="mic" class="off" title="Microphone">🎙</button></div>
+  </div>
+  <aside id="side" class="card">
+    <h4><span>💬 Chat</span><span id="cnt" style="color:var(--mu)"></span></h4>
+    <div id="msgs"></div><div id="qr"></div><div id="emo"></div>
+    <form id="cf" onsubmit="return false"><button class="btn g" id="eb" type="button">😊</button><input type="text" id="ci" maxlength="400" placeholder="Say something…" autocomplete="off"><button class="btn p grad" id="send" type="button">➤</button></form>
+  </aside>
+</section>
+<div id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
