@@ -1,4 +1,4 @@
-/* Lumen client: WebSocket signalling + WebRTC mesh (screen/file video, mic) + chat */
+/* Lumen client (serverless): PeerJS signalling + WebRTC mesh (screen/file video, mic) + chat */
 const $=id=>document.getElementById(id);
 const EM='😀 😂 🤣 😍 🥰 😎 🤩 😭 😱 😮 🤔 🙄 😴 🥺 😡 🤯 👍 👎 👏 🙌 🙏 💪 👀 🔥 ❤️ 💔 💯 ✨ 🎉 🍿 🎬 😈 🤫 🤭 😅 😬 🥹 😏 🫣'.split(' ');
 const QR=['❤️','😂','😮','😭','🔥','👏'];
@@ -8,7 +8,10 @@ const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
 let cur=null,ytp=null,ytReady=null,applying=false,ws=null,me='',nick='',peers={},pcs={},mic=null,micStream=null,micOn=false,local=null,sharerId='';
 const v=$('v');
 const hue=s=>COLORS[[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
-const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+let peer=null,conns={};
+const SLOTS=4;   // a room = 4 fixed slots on the free PeerJS broker, so max 4 people
+const send=o=>{o=Object.assign({},o,{from:me,name:nick});const to=o.to;delete o.to;const s=JSON.stringify(o);
+  if(to){const c=conns[to];if(c&&c.open)c.send(s)}else Object.values(conns).forEach(c=>c.open&&c.send(s))};
 const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('s');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('s'),2800)};
 
 /* ---------- emoji + chat UI ---------- */
@@ -30,14 +33,32 @@ function fly(e){const f=document.createElement('div');f.className='fl';f.textCon
 const mk=()=>{const c='abcdefghjkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<6;i++)s+=c[Math.random()*c.length|0];return s};
 $('create').onclick=()=>enter(mk());
 $('join').onclick=()=>enter($('code').value.trim().toLowerCase());
-function enter(code){
+function claim(id){return new Promise(res=>{const p=new Peer(id);p.on('open',()=>res({p}));p.on('error',e=>{try{p.destroy()}catch(x){}res({err:e.type})})})}
+async function enter(code){
   $('err').textContent='';nick=$('nick').value.trim();
   if(!nick)return $('err').textContent='Please enter your name.';
   if(!/^[a-z0-9]{3,12}$/.test(code))return $('err').textContent='Enter a valid room code (letters and digits), or create a new room.';
-  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?room='+code+'&name='+encodeURIComponent(nick));
-  ws.onmessage=e=>{try{handle(JSON.parse(e.data),code)}catch(x){console.error(x)}};
-  ws.onerror=()=>{$('err').textContent='Could not reach the server.'};
-  ws.onclose=()=>{if(me){toast('Disconnected from server');resetUI()}};
+  if(typeof Peer==='undefined')return $('err').textContent='Could not load the connection library. Check your internet.';
+  $('err').textContent='Connecting…';let got=null,slot=0;
+  for(let i=1;i<=SLOTS&&!got;i++){const r=await claim('lumen-'+code+'-'+i);
+    if(r.p){got=r.p;slot=i}else if(r.err!=='unavailable-id')return $('err').textContent='Connection service is unreachable ('+r.err+'). Try again.'}
+  if(!got)return $('err').textContent='This room is full (max 4), or someone just left. Wait 10 seconds and retry.';
+  $('err').textContent='';peer=got;me=peer.id;showRoom(code);render();sys('Welcome! Share the room code to invite friends.');
+  peer.on('connection',c=>setup(c,false));
+  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+  peer.on('error',()=>{});
+  for(let j=1;j<=SLOTS;j++)if(j!==slot)setup(peer.connect('lumen-'+code+'-'+j,{reliable:true}),true);
+}
+function setup(c,out){
+  c.on('open',()=>{
+    if(conns[c.peer]&&conns[c.peer].open&&conns[c.peer]!==c){c.close();return}
+    conns[c.peer]=c;c.send(JSON.stringify({t:'hi',from:me,name:nick}));
+  });
+  c.on('data',d=>{let m;try{m=JSON.parse(d)}catch(e){return}
+    if(!m||m.from!==c.peer)return;m.name=String(m.name||'Guest').slice(0,16);
+    if(m.t==='hi')handle({t:'join',id:c.peer,name:m.name,out});else handle(m)});
+  c.on('close',()=>{if(conns[c.peer]===c){delete conns[c.peer];handle({t:'leave',id:c.peer})}});
+  c.on('error',()=>{});
 }
 function showRoom(code){
   $('lobby').style.display='none';$('room').style.display='grid';$('rc').style.display='block';
@@ -48,9 +69,7 @@ function showRoom(code){
 /* ---------- messages from server ---------- */
 function handle(m,code){
   const t=m.t;
-  if(t==='full'){$('err').textContent='This room is full (max 4).';ws.close();ws=null}
-  else if(t==='hello'){me=m.id;showRoom(code);m.peers.forEach(p=>{peers[p.id]={name:p.name,mic:false};mkpc(p.id,true)});render();sys('Welcome! Share the room code to invite friends.')}
-  else if(t==='join'){peers[m.id]={name:m.name,mic:false};mkpc(m.id,false);sys(m.name+' joined');render();
+  if(t==='join'){peers[m.id]={name:m.name,mic:false};mkpc(m.id,!!m.out);sys(m.name+' joined');render();
     if(local)send({t:'share',on:true,to:m.id,label:local.label});
     if(cur&&Object.keys(peers).filter(i=>i!==m.id).every(i=>me<i)){send({t:'load',url:cur.url,to:m.id});
       setTimeout(()=>send({t:'ctl',act:P.playing()?'play':'pause',time:P.time(),to:m.id}),3500)}}
@@ -162,7 +181,7 @@ $('mic').onclick=async()=>{
 function resetUI(){
   stopShare(true);clearLink();Object.keys(pcs).forEach(closePc);
   if(mic){mic.stop();mic=null;micStream=null;micOn=false}
-  try{ws&&ws.close()}catch(e){}ws=null;me='';peers={};sharerId='';
+  try{peer&&peer.destroy()}catch(e){}peer=null;conns={};me='';peers={};sharerId='';
   v.srcObject=null;v.style.display='none';$('empty').style.display='grid';$('note').style.display='none';
   $('msgs').textContent='';$('ppl').textContent='';$('mic').className='off';$('mic').textContent='🎙';
   $('room').style.display='none';$('rc').style.display='none';$('lobby').style.display='block';
